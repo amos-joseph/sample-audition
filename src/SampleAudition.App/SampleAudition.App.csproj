@@ -21,6 +21,13 @@
     <RootNamespace>SampleAudition.App</RootNamespace>
     <!-- WPF0001: Application.ThemeMode (Fluent theme) is marked experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- Icon embedded in the .exe (Explorer, Start menu, pinned shortcuts). -->
+    <ApplicationIcon>Assets\SampleAudition.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Also available as a WPF resource for the window's title bar and taskbar button. -->
+    <Resource Include="Assets\SampleAudition.ico" />
+  </ItemGroup>
 
 </Project>
