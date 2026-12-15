@@ -37,13 +37,15 @@ A Windows app for quickly previewing audio samples. Browse folders, click a samp
 
 ### Making a standalone copy (no Visual Studio needed to run it)
 
-From a terminal in the repo folder:
+See **[docs/BUILDING.md](docs/BUILDING.md)** for building it as a folder or as a single `.exe`, from the command line or from Visual Studio, plus troubleshooting.
+
+The quickest option is one self-contained `.exe` that runs on any 64-bit Windows PC:
 
 ```
-dotnet publish src/SampleAudition.App -c Release -r win-x64 --self-contained -o publish
+dotnet publish src/SampleAudition.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o publish-exe
 ```
 
-Then run `publish\SampleAudition.exe`. You can move the whole `publish` folder anywhere, and pin the exe to the taskbar or Start menu. (`--self-contained` bundles the .NET runtime, so it runs on machines without .NET installed. Leave it off for a much smaller folder that needs the .NET 10 Desktop Runtime.)
+Then run `publish-exe\SampleAudition.exe`.
 
 ## Using it
 
@@ -71,6 +73,8 @@ src/SampleAudition.Core/   Cross-platform library, no UI code: metadata parsers,
 src/SampleAudition.App/    WPF app (Windows only): windows, view models, NAudio playback.
 tests/                     xUnit tests for Core.
 docs/DESIGN.md             The decisions behind the app and what's planned for later.
+docs/BUILDING.md           Building a standalone folder or single exe.
+tools/make_icon.py         Regenerates the app icon (Python standard library only).
 ```
 
 The solution builds on Linux/macOS too (`EnableWindowsTargeting`), so compile errors and Core tests can be checked without Windows. The app itself only runs on Windows.
