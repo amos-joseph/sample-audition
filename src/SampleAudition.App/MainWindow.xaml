@@ -109,7 +109,9 @@
                       PreviewKeyDown="SampleList_PreviewKeyDown"
                       SelectionChanged="SampleList_SelectionChanged">
                 <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                    <!-- Must be based on the GridView row style: the plain ListViewItem style has no
+                         column presenter, so every row would render as the item's type name. -->
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
                         <EventSetter Event="MouseDoubleClick" Handler="ListViewItem_MouseDoubleClick" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsBroken}" Value="True">
