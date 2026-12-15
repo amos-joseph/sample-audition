@@ -1,0 +1,212 @@
+﻿<Window x:Class="SampleAudition.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SampleAudition.App.ViewModels"
+        xmlns:controls="clr-namespace:SampleAudition.App.Controls"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="SampleAudition"
+        Width="1200" Height="760" MinWidth="720" MinHeight="420">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="IconText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />           <!-- toolbar -->
+            <RowDefinition Height="*" MinHeight="120" /> <!-- tree + list -->
+            <RowDefinition Height="Auto" />           <!-- splitter -->
+            <RowDefinition x:Name="WaveformRow" Height="130" MinHeight="60" /> <!-- waveform -->
+            <RowDefinition Height="Auto" />           <!-- status -->
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <DockPanel Grid.Row="0" Margin="8,8,8,6" LastChildFill="True">
+            <Button DockPanel.Dock="Left" Click="UpButton_Click" IsEnabled="{Binding CanGoUp}"
+                    ToolTip="Up one level (Backspace)" Padding="10,6" Margin="0,0,8,0">
+                <TextBlock Style="{StaticResource IconText}" Text="&#xE74A;" />
+            </Button>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid Width="240" Margin="8,0">
+                    <TextBox x:Name="FilterBox" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewKeyDown="FilterBox_PreviewKeyDown" VerticalContentAlignment="Center"
+                             ToolTip="Filter by name (Ctrl+F, Esc to clear)" />
+                    <TextBlock Text="Filter (Ctrl+F)" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{StaticResource SubtleTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=FilterBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <ToggleButton IsChecked="{Binding Loop}" ToolTip="Loop playback" Padding="10,6" Margin="0,0,8,0" Focusable="False">
+                    <TextBlock Style="{StaticResource IconText}" Text="&#xE8EE;" />
+                </ToggleButton>
+
+                <TextBlock Style="{StaticResource IconText}" Text="&#xE767;" Margin="4,0,6,0" />
+                <Slider Width="120" Minimum="0" Maximum="1" Value="{Binding Volume}" VerticalAlignment="Center"
+                        ToolTip="Volume" Focusable="False" SmallChange="0.05" LargeChange="0.1" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding LocationText}" VerticalAlignment="Center" FontSize="14"
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding LocationText}" />
+        </DockPanel>
+
+        <!-- Folder tree | sample list -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TreeColumn" Width="260" MinWidth="140" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="300" />
+            </Grid.ColumnDefinitions>
+
+            <TreeView x:Name="FolderTree" Grid.Column="0" ItemsSource="{Binding TreeRoots}" Margin="8,0,0,0"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                        <EventSetter Event="Selected" Handler="TreeViewItem_Selected" />
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate DataType="{x:Type vm:FolderNodeViewModel}" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                          Background="Transparent" ResizeBehavior="PreviousAndNext" Focusable="False" />
+
+            <ListView x:Name="SampleList" Grid.Column="2" Margin="0,0,8,0"
+                      ItemsSource="{Binding EntriesView}"
+                      SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                      SelectionMode="Single"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      GridViewColumnHeader.Click="ColumnHeader_Click"
+                      PreviewMouseLeftButtonDown="SampleList_PreviewMouseLeftButtonDown"
+                      PreviewMouseMove="SampleList_PreviewMouseMove"
+                      PreviewMouseLeftButtonUp="SampleList_PreviewMouseLeftButtonUp"
+                      PreviewKeyDown="SampleList_PreviewKeyDown"
+                      SelectionChanged="SampleList_SelectionChanged">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                        <EventSetter Event="MouseDoubleClick" Handler="ListViewItem_MouseDoubleClick" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsBroken}" Value="True">
+                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter Property="ToolTip" Value="{Binding Error}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource PlayingTextBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.View>
+                    <GridView x:Name="SampleGrid">
+                        <GridViewColumn x:Name="NameColumn" Width="320">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="Name" Content="Name" HorizontalContentAlignment="Left" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate DataType="{x:Type vm:EntryViewModel}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource IconText}" Text="{Binding Glyph}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="80" DisplayMemberBinding="{Binding DurationText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="Duration" Content="Length" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="80" DisplayMemberBinding="{Binding SampleRateText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="SampleRate" Content="Rate" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="60" DisplayMemberBinding="{Binding BitDepthText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="BitDepth" Content="Bits" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="70" DisplayMemberBinding="{Binding ChannelsText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="Channels" Content="Channels" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="60" DisplayMemberBinding="{Binding BpmText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="Bpm" Content="BPM" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="60" DisplayMemberBinding="{Binding KeyText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="Key" Content="Key" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="80" DisplayMemberBinding="{Binding SizeText}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Tag="Size" Content="Size" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Grid>
+
+        <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                      Background="Transparent" ResizeBehavior="PreviousAndNext" Focusable="False" />
+
+        <!-- Waveform -->
+        <Border Grid.Row="3" Margin="8,0,8,0" Background="{StaticResource PanelBrush}" CornerRadius="6" Padding="10,6">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedEntry.DurationText}"
+                               Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Text="{Binding SelectedEntry.Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                </DockPanel>
+                <controls:WaveformView x:Name="Waveform" Grid.Row="1"
+                                       Peaks="{Binding SelectedPeaks}"
+                                       Progress="{Binding PlaybackProgress}"
+                                       IsPlaying="{Binding SelectedIsPlaying}"
+                                       WaveBrush="{StaticResource WaveBrush}"
+                                       PlayedBrush="{StaticResource WavePlayedBrush}"
+                                       PlayheadBrush="{StaticResource PlayheadBrush}"
+                                       SeekRequested="Waveform_SeekRequested" />
+                <TextBlock Grid.Row="1" Text="{Binding WaveformMessage}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" IsHitTestVisible="False" />
+            </Grid>
+        </Border>
+
+        <!-- Status bar -->
+        <TextBlock Grid.Row="4" Text="{Binding StatusText}" Margin="12,6,12,8"
+                   Foreground="{StaticResource SubtleTextBrush}" TextTrimming="CharacterEllipsis" />
+    </Grid>
+</Window>
