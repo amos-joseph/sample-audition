@@ -1,19 +1,19 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.IO;
+using System.ComponentModel;
 using System.Security;
-using System.Windows.Data;
-using System.Windows.Threading;
+using Avalonia.Collections;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using SampleAudition.App.Audio;
 using SampleAudition.Core.Browsing;
 using SampleAudition.Core.Listing;
 using SampleAudition.Core.Metadata;
 using SampleAudition.Core.Playback;
 using SampleAudition.Core.Settings;
 using SampleAudition.Core.Waveform;
+using SampleAudition.Desktop.Platform;
 
-namespace SampleAudition.App.ViewModels;
+namespace SampleAudition.Desktop.ViewModels;
 
 public sealed class NavigationCompletedEventArgs(EntryViewModel? selected, bool focusList) : EventArgs
 {
@@ -27,6 +27,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private const int MetadataWorkers = 4;
 
+    private readonly PlatformServices _platform;
     private readonly IAudioPlayer _player;
     private readonly PlaybackController _playback;
     private readonly DispatcherTimer _progressTimer;
@@ -36,19 +37,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private EntryViewModel? _playingEntry;
     private int _revealVersion;
     private bool _revealing;
+    private Task? _treeRootsTask;
+    private FolderNodeViewModel? _selectedTreeNode;
 
-    public MainViewModel(IAudioPlayer player, AppSettings settings)
+    public MainViewModel(PlatformServices platform, AppSettings settings)
     {
-        _player = player;
-        _playback = new PlaybackController(player);
+        _platform = platform;
+        _player = platform.CreatePlayer();
+        _playback = new PlaybackController(_player);
         _playback.StateChanged += OnPlaybackStateChanged;
         _playback.PlaybackFailed += OnPlaybackFailed;
 
         _progressTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(30) };
         _progressTimer.Tick += (_, _) => UpdateProgress();
 
-        ThisPc = FolderNodeViewModel.CreateThisPc(OnTreeNodeSelected);
-        TreeRoots = [ThisPc];
+        // Windows: one "This PC" node with drives under it. macOS: Home and volumes are the top level.
+        if (platform.TreeHasComputerNode)
+        {
+            ComputerNode = FolderNodeViewModel.CreateComputer(platform, OnTreeNodeSelected);
+            TreeRoots = [ComputerNode];
+        }
+        else
+        {
+            TreeRoots = [];
+        }
 
         Volume = Math.Clamp(settings.Volume, 0, 1);
         Loop = settings.Loop;
@@ -64,21 +76,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- State
 
-    public FolderNodeViewModel ThisPc { get; }
+    /// <summary>"This PC" on Windows; null on macOS, where locations are top-level tree nodes.</summary>
+    public FolderNodeViewModel? ComputerNode { get; }
     public ObservableCollection<FolderNodeViewModel> TreeRoots { get; }
 
     [ObservableProperty]
     public partial ObservableCollection<EntryViewModel> Entries { get; private set; }
 
     [ObservableProperty]
-    public partial ListCollectionView EntriesView { get; private set; }
+    public partial DataGridCollectionView EntriesView { get; private set; }
 
-    /// <summary>The folder being shown, or null for "This PC" (the drive list).</summary>
+    /// <summary>The folder being shown, or null for the computer (the list of drives / locations).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LocationText), nameof(CanGoUp))]
     public partial string? CurrentFolder { get; private set; }
 
-    public string LocationText => CurrentFolder ?? "This PC";
+    public string LocationText => CurrentFolder ?? _platform.ComputerName;
     public bool CanGoUp => CurrentFolder is not null;
 
     [ObservableProperty]
@@ -128,7 +141,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ? music
                 : null;
 
-        ThisPc.IsExpanded = true;
+        if (ComputerNode is not null) ComputerNode.IsExpanded = true;
+        else await EnsureTreeRootsLoadedAsync();
         await NavigateToAsync(start, focusList: true);
     }
 
@@ -152,7 +166,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- Navigation
 
-    /// <param name="folder">Folder to show, or null for This PC.</param>
+    /// <param name="folder">Folder to show, or null for the computer's locations.</param>
     /// <param name="selectPath">Entry to select afterwards (e.g. the folder we just came up out of).</param>
     public async Task NavigateToAsync(string? folder, string? selectPath = null, bool focusList = true, bool fromTree = false)
     {
@@ -161,7 +175,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _navigationCts = cts;
         var token = cts.Token;
 
-        StatusText = $"Opening {folder ?? "This PC"}…";
+        StatusText = $"Opening {folder ?? _platform.ComputerName}…";
 
         string? resolvedFolder;
         List<EntryViewModel> items;
@@ -169,9 +183,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             if (folder is null)
             {
-                var drives = await Task.Run(DriveList.Get, token);
+                var locations = await Task.Run(_platform.GetLocations, token);
                 resolvedFolder = null;
-                items = drives.Select(d => new EntryViewModel(EntryKind.Drive, d.Name, d.RootPath)).ToList();
+                items = locations
+                    .Select(l => new EntryViewModel(l.Kind == LocationKind.Home ? EntryKind.Home : EntryKind.Drive, l.Name, l.Path))
+                    .ToList();
             }
             else
             {
@@ -221,34 +237,78 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnTreeNodeSelected(FolderNodeViewModel node)
     {
+        _selectedTreeNode = node;
         if (_revealing || FolderBrowser.PathsEqual(node.FullPath, CurrentFolder)) return;
         _ = NavigateToAsync(node.FullPath, focusList: false, fromTree: true);
+    }
+
+    /// <summary>macOS: fills the top level of the tree with Home and the mounted volumes.</summary>
+    private Task EnsureTreeRootsLoadedAsync() => _treeRootsTask ??= LoadTreeRootsAsync();
+
+    private async Task LoadTreeRootsAsync()
+    {
+        var locations = await Task.Run(_platform.GetLocations);
+        foreach (var location in locations) TreeRoots.Add(FolderNodeViewModel.CreateLocation(location, OnTreeNodeSelected));
     }
 
     /// <summary>Expands the tree down to <paramref name="folder"/> and selects it, without triggering navigation.</summary>
     private async Task RevealInTreeAsync(string? folder)
     {
         int version = ++_revealVersion;
-        var node = ThisPc;
-        ThisPc.IsExpanded = true;
+        FolderNodeViewModel? node = ComputerNode;
+        if (ComputerNode is not null) ComputerNode.IsExpanded = true;
 
         if (folder is not null)
         {
-            foreach (var path in FolderBrowser.GetPathChain(folder))
+            IList<FolderNodeViewModel> topLevel;
+            if (ComputerNode is not null)
             {
-                await node.EnsureChildrenLoadedAsync();
-                if (version != _revealVersion) return;
-                var child = node.Children.FirstOrDefault(c => FolderBrowser.PathsEqual(c.FullPath, path));
-                if (child is null) break; // e.g. a network path that isn't under a drive letter
-                node.IsExpanded = true;
-                node = child;
+                await ComputerNode.EnsureChildrenLoadedAsync();
+                topLevel = ComputerNode.Children;
+            }
+            else
+            {
+                await EnsureTreeRootsLoadedAsync();
+                topLevel = TreeRoots;
+            }
+            if (version != _revealVersion) return;
+
+            // Start from the deepest location containing the folder: on macOS ~/Music is revealed under
+            // Home rather than under the startup disk, even though both contain it.
+            var locations = topLevel.Where(n => n.FullPath is not null).ToList();
+            string? rootPath = FolderBrowser.FindClosestRoot(folder, locations.Select(n => n.FullPath!));
+            if (rootPath is not null)
+            {
+                node = locations.First(n => FolderBrowser.PathsEqual(n.FullPath, rootPath));
+                var deeper = FolderBrowser.GetPathChain(folder)
+                    .Where(p => FolderBrowser.IsSameOrUnder(p, rootPath) && !FolderBrowser.PathsEqual(p, rootPath));
+                foreach (var path in deeper)
+                {
+                    await node.EnsureChildrenLoadedAsync();
+                    if (version != _revealVersion) return;
+                    var child = node.Children.FirstOrDefault(c => FolderBrowser.PathsEqual(c.FullPath, path));
+                    if (child is null) break; // e.g. a hidden folder, which the tree doesn't show
+                    node.IsExpanded = true;
+                    node = child;
+                }
             }
         }
 
         _revealing = true;
         try
         {
-            node.IsSelected = true;
+            if (node is null)
+            {
+                // macOS "This Mac" list: no tree node stands for it.
+                if (_selectedTreeNode is not null) _selectedTreeNode.IsSelected = false;
+                _selectedTreeNode = null;
+            }
+            else
+            {
+                if (_selectedTreeNode is not null && _selectedTreeNode != node) _selectedTreeNode.IsSelected = false;
+                node.IsSelected = true;
+                _selectedTreeNode = node;
+            }
         }
         finally
         {
@@ -258,12 +318,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- List: filter, sort, status
 
-    private ListCollectionView CreateView(ObservableCollection<EntryViewModel> entries) =>
-        new(entries)
+    private DataGridCollectionView CreateView(ObservableCollection<EntryViewModel> entries)
+    {
+        var view = new DataGridCollectionView(entries)
         {
-            CustomSort = new EntryComparerAdapter(new EntryComparer(SortColumn, SortDescending)),
             Filter = o => NameFilter.Matches(((EntryViewModel)o).Name, FilterText),
         };
+        ApplySort(view);
+        return view;
+    }
+
+    /// <summary>One custom comparer does all sorting, so folders always stay above samples.</summary>
+    private void ApplySort(DataGridCollectionView view)
+    {
+        view.SortDescriptions.Clear();
+        view.SortDescriptions.Add(DataGridSortDescription.FromComparer(
+            new EntryComparerAdapter(new EntryComparer(SortColumn, SortDescending)), ListSortDirection.Ascending));
+    }
 
     partial void OnFilterTextChanged(string value)
     {
@@ -275,7 +346,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         SortDescending = column == SortColumn && !SortDescending;
         SortColumn = column;
-        EntriesView.CustomSort = new EntryComparerAdapter(new EntryComparer(SortColumn, SortDescending));
+        ApplySort(EntriesView);
     }
 
     private void UpdateStatus()
@@ -286,7 +357,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         int visible = EntriesView.Count;
 
         var parts = new List<string>();
-        if (CurrentFolder is null) parts.Add(Plural(folders, "drive"));
+        if (CurrentFolder is null) parts.Add(Plural(folders, _platform.LocationNoun));
         else
         {
             parts.Add(Plural(samples, "sample"));
@@ -369,7 +440,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         WaveformMessage = "Loading waveform…";
         try
         {
-            var peaks = await Task.Run(() => WaveformLoader.Load(entry.FullPath, cts.Token), cts.Token);
+            var peaks = await Task.Run(() => _platform.LoadWaveform(entry.FullPath, cts.Token), cts.Token);
             entry.Peaks = peaks;
             if (SelectedEntry == entry)
             {
@@ -464,7 +535,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PlaybackProgress = duration > TimeSpan.Zero ? Math.Clamp(_playback.Position / duration, 0, 1) : 0;
     }
 
-    /// <summary>ListCollectionView.CustomSort needs the non-generic IComparer.</summary>
+    /// <summary>DataGridSortDescription needs the non-generic IComparer.</summary>
     private sealed class EntryComparerAdapter(EntryComparer inner) : System.Collections.IComparer
     {
         public int Compare(object? x, object? y) => inner.Compare(x as ISortableEntry, y as ISortableEntry);

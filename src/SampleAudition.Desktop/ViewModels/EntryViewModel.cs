@@ -1,18 +1,20 @@
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SampleAudition.Core.Listing;
 using SampleAudition.Core.Metadata;
 using SampleAudition.Core.Waveform;
 
-namespace SampleAudition.App.ViewModels;
+namespace SampleAudition.Desktop.ViewModels;
 
 public enum EntryKind
 {
     Drive,
+    Home,
     Folder,
     Sample,
 }
 
-/// <summary>One row in the sample list: a drive, a subfolder, or an audio file.</summary>
+/// <summary>One row in the sample list: a location (drive, volume, home), a subfolder, or an audio file.</summary>
 public sealed partial class EntryViewModel(EntryKind kind, string name, string fullPath, long? sizeBytes = null)
     : ObservableObject, ISortableEntry
 {
@@ -43,9 +45,10 @@ public sealed partial class EntryViewModel(EntryKind kind, string name, string f
 
     public bool IsBroken => Error is not null;
 
-    public string Glyph => Kind switch
+    public Geometry? Glyph => Kind switch
     {
         EntryKind.Drive => Glyphs.Drive,
+        EntryKind.Home => Glyphs.Home,
         EntryKind.Folder => Glyphs.Folder,
         _ when IsPlaying => Glyphs.Playing,
         _ when IsBroken => Glyphs.Warning,

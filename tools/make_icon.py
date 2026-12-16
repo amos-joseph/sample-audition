@@ -1,4 +1,8 @@
-"""Draws the SampleAudition icon (waveform bars on a dark rounded square) and writes a multi-size .ico."""
+"""Draws the SampleAudition icon (waveform bars on a dark rounded square).
+
+    python3 make_icon.py <out.ico> <preview.png>   Windows: multi-size .ico plus preview PNGs
+    python3 make_icon.py --icns <out.icns>         macOS: .icns for the .app bundle
+"""
 import struct, sys, zlib
 
 SS = 4  # supersampling per axis
@@ -99,4 +103,32 @@ def main(ico_path, preview_path):
         with open(preview_path.replace(".png", f"-{s}x4.png"), "wb") as f:
             f.write(png(s * 4, big))
 
-main(sys.argv[1], sys.argv[2])
+def pad(rows, content, size):
+    """Centers a rendered square of side `content` on a transparent `size` canvas."""
+    margin = (size - content) // 2
+    empty = bytes(4 * size)
+    side = bytes(4 * margin)
+    tail = bytes(4 * (size - content - margin))
+    return [empty] * margin + [side + r + tail for r in rows] + [empty] * (size - content - margin)
+
+def make_icns(icns_path):
+    """
+    PNG-based icon types, as modern macOS uses. Artwork follows Apple's icon grid: the rounded
+    square is 824/1024 of the canvas, so the Dock shows it the same size as other apps.
+    """
+    types = [(b"icp4", 16), (b"icp5", 32), (b"ic11", 32), (b"icp6", 64), (b"ic12", 64),
+             (b"ic07", 128), (b"ic08", 256), (b"ic13", 256), (b"ic09", 512), (b"ic14", 512), (b"ic10", 1024)]
+    cache = {}
+    for _, size in types:
+        if size not in cache:
+            content = round(size * 824 / 1024)
+            content -= (size - content) % 2  # even margins
+            cache[size] = png(size, pad(render(content), content, size))
+    body = b"".join(t + struct.pack(">I", 8 + len(cache[size])) + cache[size] for t, size in types)
+    with open(icns_path, "wb") as f:
+        f.write(b"icns" + struct.pack(">I", 8 + len(body)) + body)
+
+if sys.argv[1] == "--icns":
+    make_icns(sys.argv[2])
+else:
+    main(sys.argv[1], sys.argv[2])

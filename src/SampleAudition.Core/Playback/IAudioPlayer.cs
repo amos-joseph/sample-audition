@@ -8,7 +8,7 @@ public interface IPreparedAudio : IDisposable
 }
 
 /// <summary>
-/// Audio output abstraction. The real implementation lives in the Windows app;
+/// Audio output abstraction. The real implementations live in the desktop app (NAudio on Windows, Core Audio on macOS);
 /// tests use a fake. All members except <see cref="PrepareAsync"/> are called on the UI thread.
 /// </summary>
 public interface IAudioPlayer : IDisposable

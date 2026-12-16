@@ -1,15 +1,17 @@
-using System.Windows.Threading;
+using System.Runtime.Versioning;
+using Avalonia.Threading;
 using NAudio.Wave;
 using SampleAudition.Core.Playback;
 
-namespace SampleAudition.App.Audio;
+namespace SampleAudition.Desktop.Audio.Windows;
 
 /// <summary>
 /// Plays files through WASAPI shared mode on the default output device.
 /// Uses automatic stream routing, so when the Windows default device changes (or is unplugged)
 /// playback moves to the new default device without any code here.
 /// </summary>
-internal sealed class NAudioPlayer(Dispatcher dispatcher) : IAudioPlayer
+[SupportedOSPlatform("windows")]
+internal sealed class NAudioPlayer : IAudioPlayer
 {
     /// <summary>Output buffer size. Lower means clicks start sounding sooner.</summary>
     private const int LatencyMilliseconds = 50;
@@ -76,7 +78,7 @@ internal sealed class NAudioPlayer(Dispatcher dispatcher) : IAudioPlayer
             throw;
         }
 
-        output.PlaybackStopped += (_, e) => dispatcher.BeginInvoke(() => OnPlaybackStopped(generation, e.Exception));
+        output.PlaybackStopped += (_, e) => Dispatcher.UIThread.Post(() => OnPlaybackStopped(generation, e.Exception));
         _output = output;
         _current = prepared;
         _looping = looping;

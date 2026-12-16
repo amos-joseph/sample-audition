@@ -106,9 +106,29 @@ public static class FolderBrowser
     public static bool PathsEqual(string? a, string? b)
     {
         if (a is null || b is null) return a is null && b is null;
-        return string.Equals(
-            Path.TrimEndingDirectorySeparator(a),
-            Path.TrimEndingDirectorySeparator(b),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        return string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), PathComparison);
     }
+
+    /// <summary>True when <paramref name="path"/> is <paramref name="folder"/> or somewhere inside it.</summary>
+    public static bool IsSameOrUnder(string path, string folder)
+    {
+        string p = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string f = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (string.Equals(p, f, PathComparison)) return true;
+        // Roots keep their separator ("/" or "C:\"), other folders need one added.
+        string prefix = Path.EndsInDirectorySeparator(f) ? f : f + Path.DirectorySeparatorChar;
+        return p.StartsWith(prefix, PathComparison);
+    }
+
+    /// <summary>
+    /// The deepest of <paramref name="roots"/> that contains <paramref name="path"/>, or null if none does.
+    /// Used to pick which top-level tree node (e.g. Home rather than the startup disk) to reveal a folder under.
+    /// </summary>
+    public static string? FindClosestRoot(string path, IEnumerable<string> roots) =>
+        roots.Where(r => IsSameOrUnder(path, r))
+            .OrderByDescending(r => Path.TrimEndingDirectorySeparator(Path.GetFullPath(r)).Length)
+            .FirstOrDefault();
+
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 }
