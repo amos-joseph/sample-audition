@@ -1,5 +1,7 @@
 # SampleAudition
 
+<img width="1208" height="809" alt="SampleAudition" src="https://github.com/user-attachments/assets/ae398a6b-9aca-4bd8-8ed1-a3d8d9bb27e7" />
+
 An app for Windows and macOS for quickly previewing audio samples. Browse folders, click a sample to hear it, and drag it into your DAW, Finder or Explorer.
 
 - **Formats:** WAV, AIFF, MP3, FLAC
