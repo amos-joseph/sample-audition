@@ -41,7 +41,7 @@ That builds `SampleAudition.app` and copies it to Applications. See **[docs/BUIL
 
 2. **Open the solution.** In Visual Studio: *File → Open → Project/Solution…* and choose `SampleAudition.slnx`.
 
-3. **Set the startup project.** In Solution Explorer, right-click **SampleAudition.Desktop** and choose **Set as Startup Project**. (`SampleAudition.App` is the old WPF version, kept only until the new one is verified.)
+3. **Set the startup project.** In Solution Explorer, right-click **SampleAudition.Desktop** and choose **Set as Startup Project**.
 
 4. **Run it.** Press **F5** (with debugger) or **Ctrl+F5** (without). The first build restores NuGet packages, which can take a minute.
 
@@ -84,7 +84,6 @@ src/SampleAudition.Core/     Cross-platform library, no UI code: metadata parser
                              waveform peaks, playback rules, settings. Fully unit-tested.
 src/SampleAudition.Desktop/  The app (Avalonia, Windows + macOS): views, view models, and per-OS
                              audio in Audio/Windows (NAudio) and Audio/Mac (Core Audio).
-src/SampleAudition.App/      Old WPF app (Windows only). To be deleted once Desktop is verified.
 tests/                       xUnit tests for Core, plus headless UI tests and macOS decoder tests.
 build-mac.sh                 Builds SampleAudition.app on a Mac.
 docs/DESIGN.md               The decisions behind the app and what's planned for later.

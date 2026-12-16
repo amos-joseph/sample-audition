@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/SampleAudition.App/SampleAudition.App.csproj" />
     <Project Path="src/SampleAudition.Core/SampleAudition.Core.csproj" />
     <Project Path="src/SampleAudition.Desktop/SampleAudition.Desktop.csproj" />
   </Folder>

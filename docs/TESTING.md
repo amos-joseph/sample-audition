@@ -14,7 +14,7 @@ Things the automated tests can't check: actual sound, MP3 decoding on macOS (no 
 
 ## Manual checklist
 
-Run it on **both** a Mac (`publish-mac/SampleAudition.app` from `./build-mac.sh`) and Windows (a `dotnet publish` build or F5 in Visual Studio) before deleting the old WPF project. Use a folder with a mix of WAV, AIFF, MP3 and FLAC files, ideally some with BPM/key tags, one subfolder, and one broken file (e.g. a text file renamed to `broken.wav`).
+Run it on **both** a Mac (`publish-mac/SampleAudition.app` from `./build-mac.sh`) and Windows (a `dotnet publish` build or F5 in Visual Studio) after changes that touch the UI, audio or packaging. Use a folder with a mix of WAV, AIFF, MP3 and FLAC files, ideally some with BPM/key tags, one subfolder, and one broken file (e.g. a text file renamed to `broken.wav`).
 
 Mac keys in brackets: **⌘** is Command.
 

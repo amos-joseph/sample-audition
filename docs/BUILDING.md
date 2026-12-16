@@ -5,8 +5,6 @@ The app is one Avalonia project, `src/SampleAudition.Desktop`, built for each pl
 - **macOS:** a double-clickable `SampleAudition.app` for Apple Silicon Macs, made by `build-mac.sh`
 - **Windows:** a folder, or a single `SampleAudition.exe`
 
-> `src/SampleAudition.App` is the previous WPF version (Windows only). It stays in the solution only until the Avalonia app has been checked on both platforms, then it will be deleted. Don't publish it.
-
 ---
 
 # macOS
@@ -206,4 +204,4 @@ Your settings (last folder, volume, window layout and so on) are kept outside th
 - **macOS:** `~/Library/Application Support/SampleAudition/settings.json`
 - **Windows:** `%AppData%\SampleAudition\settings.json`
 
-The first time the Avalonia version starts on Windows, it reads the WPF version's settings file. If the window opens in an odd place (WPF saved positions in a different unit on scaled displays), just move it; the new position is saved on exit.
+Upgrading on Windows from the original WPF version (v1) keeps its settings file. If the window opens in an odd place the first time (WPF saved positions in a different unit on scaled displays), just move it; the new position is saved on exit.
