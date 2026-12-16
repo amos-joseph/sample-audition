@@ -113,4 +113,36 @@ public class FolderBrowserTests : IDisposable
         Assert.True(FolderBrowser.PathsEqual(null, null));
         Assert.False(FolderBrowser.PathsEqual(_root, null));
     }
+
+    [Fact]
+    public void IsSameOrUnder_matches_the_folder_itself_and_its_descendants_only()
+    {
+        string music = Path.Combine(_root, "Music");
+        Assert.True(FolderBrowser.IsSameOrUnder(music, music));
+        Assert.True(FolderBrowser.IsSameOrUnder(music + Path.DirectorySeparatorChar, music));
+        Assert.True(FolderBrowser.IsSameOrUnder(Path.Combine(music, "Drums", "Kicks"), music));
+        Assert.False(FolderBrowser.IsSameOrUnder(_root, music));
+        // A sibling that merely shares the name as a prefix is not inside it.
+        Assert.False(FolderBrowser.IsSameOrUnder(Path.Combine(_root, "Music Library"), music));
+    }
+
+    [Fact]
+    public void IsSameOrUnder_a_filesystem_root_contains_everything_on_it()
+    {
+        string root = Path.GetPathRoot(_root)!;
+        Assert.True(FolderBrowser.IsSameOrUnder(_root, root));
+        Assert.True(FolderBrowser.IsSameOrUnder(root, root));
+    }
+
+    [Fact]
+    public void FindClosestRoot_picks_the_deepest_root_containing_the_path()
+    {
+        string home = Path.Combine(_root, "Users", "me");
+        string fsRoot = Path.GetPathRoot(_root)!;
+        string[] roots = [fsRoot, home, Path.Combine(_root, "Volumes", "USB")];
+
+        Assert.Equal(home, FolderBrowser.FindClosestRoot(Path.Combine(home, "Music"), roots));
+        Assert.Equal(fsRoot, FolderBrowser.FindClosestRoot(Path.Combine(_root, "Users"), roots));
+        Assert.Null(FolderBrowser.FindClosestRoot(Path.Combine(_root, "x"), [home]));
+    }
 }

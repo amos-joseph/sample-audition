@@ -72,6 +72,17 @@ public class SettingsStoreTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
+    public void Default_location_follows_platform_conventions()
+    {
+        string path = SettingsStore.CreateDefault().FilePath;
+        string expectedFolder = OperatingSystem.IsMacOS()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+            : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        Assert.Equal(Path.Combine(expectedFolder, "SampleAudition", "settings.json"), path);
+    }
+
+    [Fact]
     public void Missing_file_gives_defaults()
     {
         var settings = new SettingsStore(FilePath).Load();

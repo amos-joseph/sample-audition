@@ -42,11 +42,17 @@ public sealed class SettingsStore(string filePath)
 
     public string FilePath { get; } = filePath;
 
-    /// <summary>%AppData%\SampleAudition\settings.json</summary>
-    public static SettingsStore CreateDefault() => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "SampleAudition",
-        "settings.json"));
+    /// <summary>
+    /// Windows: %AppData%\SampleAudition\settings.json.
+    /// macOS: ~/Library/Application Support/SampleAudition/settings.json (.NET's ApplicationData is ~/.config there).
+    /// </summary>
+    public static SettingsStore CreateDefault()
+    {
+        string baseFolder = OperatingSystem.IsMacOS()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+            : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return new(Path.Combine(baseFolder, "SampleAudition", "settings.json"));
+    }
 
     public AppSettings Load()
     {
