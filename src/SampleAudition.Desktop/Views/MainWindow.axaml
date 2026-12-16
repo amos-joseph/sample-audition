@@ -1,0 +1,170 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SampleAudition.Desktop.ViewModels"
+        xmlns:controls="using:SampleAudition.Desktop.Controls"
+        x:Class="SampleAudition.Desktop.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="SampleAudition"
+        Icon="/Assets/SampleAudition.ico"
+        Width="1200" Height="760" MinWidth="720" MinHeight="420">
+
+    <Window.Resources>
+        <controls:BoolToValueConverter x:Key="BrokenOpacity">
+            <controls:BoolToValueConverter.TrueValue>
+                <x:Double>0.45</x:Double>
+            </controls:BoolToValueConverter.TrueValue>
+            <controls:BoolToValueConverter.FalseValue>
+                <x:Double>1</x:Double>
+            </controls:BoolToValueConverter.FalseValue>
+        </controls:BoolToValueConverter>
+        <controls:PlayingForegroundConverter x:Key="PlayingForeground" PlayingBrush="{StaticResource PlayingTextBrush}" />
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="PathIcon.glyph">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Styles>
+
+    <Grid x:Name="RootGrid">
+        <!-- Rows: toolbar, tree + list, splitter, waveform, status -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="130" MinHeight="60" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <DockPanel Grid.Row="0" Margin="8,8,8,6" LastChildFill="True">
+            <Button x:Name="UpButton" DockPanel.Dock="Left" Click="UpButton_Click" IsEnabled="{Binding CanGoUp}"
+                    Padding="10,6" Margin="0,0,8,0" Focusable="False">
+                <PathIcon Classes="glyph" Data="{StaticResource UpIcon}" />
+            </Button>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                <TextBox x:Name="FilterBox" Width="240" MinHeight="32" Height="32" VerticalAlignment="Center"
+                         Text="{Binding FilterText}" VerticalContentAlignment="Center" />
+
+                <ToggleButton IsChecked="{Binding Loop}" ToolTip.Tip="Loop playback" Padding="10,6" Focusable="False">
+                    <PathIcon Classes="glyph" Data="{StaticResource LoopIcon}" />
+                </ToggleButton>
+
+                <PathIcon Classes="glyph" Data="{StaticResource VolumeIcon}" Margin="4,0,0,0" />
+                <Slider Width="120" Minimum="0" Maximum="1" Value="{Binding Volume}" VerticalAlignment="Center"
+                        ToolTip.Tip="Volume" Focusable="False" SmallChange="0.05" LargeChange="0.1" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding LocationText}" VerticalAlignment="Center" FontSize="14"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LocationText}" />
+        </DockPanel>
+
+        <!-- Folder tree | sample list -->
+        <Grid x:Name="BrowserGrid" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" MinWidth="140" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="300" />
+            </Grid.ColumnDefinitions>
+
+            <TreeView x:Name="FolderTree" Grid.Column="0" ItemsSource="{Binding TreeRoots}" Margin="8,0,0,0"
+                      AutoScrollToSelectedItem="True">
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Classes="glyph" Data="{Binding Glyph}" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <GridSplitter Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent" Focusable="False" />
+
+            <DataGrid x:Name="SampleList" Grid.Column="2" Margin="0,0,8,0"
+                      ItemsSource="{Binding EntriesView}"
+                      SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                      SelectionMode="Single"
+                      IsReadOnly="True"
+                      CanUserSortColumns="True"
+                      CanUserReorderColumns="False"
+                      CanUserResizeColumns="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="None">
+                <DataGrid.Styles>
+                    <Style Selector="DataGridRow" x:DataType="vm:EntryViewModel">
+                        <Setter Property="Opacity" Value="{Binding IsBroken, Converter={StaticResource BrokenOpacity}}" />
+                        <Setter Property="Foreground">
+                            <MultiBinding Converter="{StaticResource PlayingForeground}">
+                                <Binding Path="IsPlaying" />
+                                <Binding Path="Foreground" RelativeSource="{RelativeSource AncestorType=DataGrid}" />
+                            </MultiBinding>
+                        </Setter>
+                        <Setter Property="ToolTip.Tip" Value="{Binding Error}" />
+                    </Style>
+                </DataGrid.Styles>
+                <DataGrid.Resources>
+                    <!-- No per-cell focus rectangle: the list behaves as rows, not a spreadsheet. -->
+                    <SolidColorBrush x:Key="DataGridCellFocusVisualPrimaryBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="DataGridCellFocusVisualSecondaryBrush" Color="Transparent" />
+                </DataGrid.Resources>
+                <!-- SortMemberPath holds a SortColumn name (also the settings key for the column width), not a
+                     property path, so CanUserSort must be set explicitly or the grid ignores header clicks. -->
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Name" CanUserSort="True" SortMemberPath="Name" Width="320">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate DataType="vm:EntryViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                                    <PathIcon Classes="glyph" Data="{Binding Glyph}" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="Length" CanUserSort="True" SortMemberPath="Duration" Width="90" Binding="{Binding DurationText}" />
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="Rate" CanUserSort="True" SortMemberPath="SampleRate" Width="95" Binding="{Binding SampleRateText}" />
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="Bits" CanUserSort="True" SortMemberPath="BitDepth" Width="75" Binding="{Binding BitDepthText}" />
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="Channels" CanUserSort="True" SortMemberPath="Channels" Width="105" Binding="{Binding ChannelsText}" />
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="BPM" CanUserSort="True" SortMemberPath="Bpm" Width="75" Binding="{Binding BpmText}" />
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="Key" CanUserSort="True" SortMemberPath="Key" Width="70" Binding="{Binding KeyText}" />
+                    <DataGridTextColumn x:DataType="vm:EntryViewModel" Header="Size" CanUserSort="True" SortMemberPath="Size" Width="90" Binding="{Binding SizeText}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <GridSplitter Grid.Row="2" Height="6" ResizeDirection="Rows" Background="Transparent" Focusable="False" />
+
+        <!-- Waveform -->
+        <Border Grid.Row="3" Margin="8,0,8,0" Background="{StaticResource PanelBrush}" CornerRadius="6" Padding="10,6">
+            <Grid RowDefinitions="Auto,*">
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedEntry.DurationText, FallbackValue=''}"
+                               Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Text="{Binding SelectedEntry.Name, FallbackValue=''}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                </DockPanel>
+                <controls:WaveformView x:Name="Waveform" Grid.Row="1"
+                                       Peaks="{Binding SelectedPeaks}"
+                                       Progress="{Binding PlaybackProgress}"
+                                       IsPlaying="{Binding SelectedIsPlaying}"
+                                       WaveBrush="{StaticResource WaveBrush}"
+                                       PlayedBrush="{StaticResource WavePlayedBrush}"
+                                       PlayheadBrush="{StaticResource PlayheadBrush}" />
+                <TextBlock Grid.Row="1" Text="{Binding WaveformMessage}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" IsHitTestVisible="False" />
+            </Grid>
+        </Border>
+
+        <!-- Status bar -->
+        <TextBlock Grid.Row="4" Text="{Binding StatusText}" Margin="12,6,12,8"
+                   Foreground="{StaticResource SubtleTextBrush}" TextTrimming="CharacterEllipsis" />
+    </Grid>
+</Window>
